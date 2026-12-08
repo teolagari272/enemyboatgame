@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102328">
+  <title>Broadside — Cannon Duel</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #f3f5e9;
+      background: #102328;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 28px 18px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 50% 0%, #294b4b 0, transparent 55%),
+        #102328;
+    }
+
+    main {
+      width: min(100%, 1000px);
+      padding: clamp(18px, 4vw, 34px);
+      border: 1px solid #ffffff20;
+      border-radius: 22px;
+      background: #172f32;
+      box-shadow: 0 24px 80px #06141680;
+    }
+
+    .topline, .captain-row, .meter-heading, .controls, .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: #ecc578;
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      font-weight: 600;
+      letter-spacing: -0.045em;
+    }
+
+    #status {
+      max-width: 290px;
+      margin: 0;
+      color: #c6d2c8;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      text-align: right;
+    }
+
+    .arena {
+      overflow: hidden;
+      margin-top: 24px;
+      border: 1px solid #d5e7d526;
+      border-radius: 14px;
+      background: #173c46;
+      box-shadow: inset 0 0 50px #06141655;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .meter {
+      min-width: 0;
+      padding: 12px 14px;
+      border: 1px solid #ffffff16;
+      border-radius: 12px;
+      background: #0e2427;
+    }
+
+    .meter-heading {
+      margin-bottom: 9px;
+      color: #c6d2c8;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .meter-heading span:last-child {
+      color: #f3f5e9;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-track {
+      height: 7px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: #ffffff19;
+    }
+
+    .meter-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      transition: width 120ms linear;
+    }
+
+    #player-health { background: linear-gradient(90deg, #5fc492, #b0dc91); }
+    #enemy-health { background: linear-gradient(90deg, #e87358, #f1b66b); }
+    #shield-meter { background: linear-gradient(90deg, #60d9df, #94f2df); }
+
+    .controls {
+      margin-top: 18px;
+      color: #a9bbb5;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    .key {
+      display: inline-block;
+      min-width: 25px;
+      padding: 2px 6px;
+      border: 1px solid #ffffff30;
+      border-radius: 5px;
+      color: #e9eee2;
+      font-size: 0.72rem;
+      text-align: center;
+    }
+
+    .actions { justify-content: flex-end; }
+
+    button {
+      min-height: 42px;
+      padding: 9px 16px;
+      border: 1px solid #ffffff30;
+      border-radius: 9px;
+      background: #264448;
+      color: #f3f5e9;
+      font: inherit;
+      font-size: 0.87rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: none;
+      transition: background 120ms ease, transform 120ms ease, border-color 120ms ease;
+    }
+
+    button:hover { background: #34585a; transform: translateY(-1px); }
+    button:focus-visible, canvas:focus-visible { outline: 3px solid #ecc578; outline-offset: 3px; }
+    #fire-button { border-color: #dcae62; background: #7a4d2e; }
+    #fire-button:hover { background: #98613a; }
+    #shield-button.active { border-color: #71e2dd; background: #17606a; }
+    #restart-button { background: transparent; }
+
+    @media (max-width: 640px) {
+      body { padding: 12px 8px; }
+      main { padding: 18px 12px; border-radius: 16px; }
+      .topline { align-items: flex-start; flex-direction: column; gap: 8px; }
+      #status { max-width: none; text-align: left; }
+      .arena { margin-top: 16px; }
+      .hud { gap: 7px; margin-top: 10px; }
+      .meter { padding: 9px 8px; }
+      .meter-heading { align-items: flex-start; flex-direction: column; gap: 3px; font-size: 0.64rem; }
+      .controls { align-items: flex-start; flex-direction: column; gap: 5px; margin-top: 12px; }
+      .actions { flex: 1; justify-content: flex-end; }
+      .controls-bottom { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+      button { min-height: 40px; padding: 8px 11px; font-size: 0.8rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="topline">
+      <div>
+        <p class="eyebrow">Open water · First engagement</p>
+        <h1>Broadside</h1>
+      </div>
+      <p id="status" role="status" aria-live="polite">Line up a shot and sink the enemy ship.</p>
+    </header>
+
+    <div class="arena">
+      <canvas id="battlefield" width="960" height="540" tabindex="0" aria-label="Cannon duel. Move with A and D or the arrow keys. Aim and fire with the mouse. Hold Space to raise your shield.">
+        Your browser does not support canvas.
+      </canvas>
+    </div>
+
+    <section class="hud" aria-label="Battle status">
+      <div class="meter">
+        <div class="meter-heading"><span>Your ship</span><span id="player-health-label">100%</span></div>
+        <div class="meter-track"><div class="meter-fill" id="player-health"></div></div>
+      </div>
+      <div class="meter">
+        <div class="meter-heading"><span>Enemy ship</span><span id="enemy-health-label">100%</span></div>
+        <div class="meter-track"><div class="meter-fill" id="enemy-health"></div></div>
+      </div>
+      <div class="meter">
+        <div class="meter-heading"><span>Shield</span><span id="shield-label">Ready</span></div>
+        <div class="meter-track"><div class="meter-fill" id="shield-meter"></div></div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <div>
+        <span class="key">A</span> <span class="key">D</span> move
+        &nbsp;·&nbsp; Aim and click to fire
+        &nbsp;·&nbsp; Hold <span class="key">Space</span> to shield
+      </div>
+      <div class="controls-bottom">
+        <span id="shield-hint">Shield recharges when lowered.</span>
+        <div class="actions">
+          <button id="shield-button" type="button" aria-pressed="false">Hold shield</button>
+          <button id="fire-button" type="button">Fire</button>
+          <button id="restart-button" type="button">Restart</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#battlefield");
+    const ctx = canvas.getContext("2d");
+    const status = document.querySelector("#status");
+    const playerHealthBar = document.querySelector("#player-health");
+    const enemyHealthBar = document.querySelector("#enemy-health");
+    const playerHealthLabel = document.querySelector("#player-health-label");
+    const enemyHealthLabel = document.querySelector("#enemy-health-label");
+    const shieldBar = document.querySelector("#shield-meter");
+    const shieldLabel = document.querySelector("#shield-label");
+    const shieldButton = document.querySelector("#shield-button");
+    const fireButton = document.querySelector("#fire-button");
+    const restartButton = document.querySelector("#restart-button");
+
+    const WIDTH = 960;
+    const HEIGHT = 540;
+    const playerY = HEIGHT - 82;
+    const enemyY = 105;
+    const keys = new Set();
+    const projectiles = [];
+    const particles = [];
+    const aim = { x: WIDTH / 2, y: enemyY, visible: false };
+    let playerX;
+    let enemyX;
+    let playerHealth;
+    let enemyHealth;
+    let shieldEnergy;
+    let shieldHeld;
+    let gameOver;
+    let elapsed;
+    let enemyShotTimer;
+    let playerShotTimer;
+    let playerVelocity;
+    let lastTime = 0;
+    let hitFlash = 0;
+
+    function setStatus(message) {
+      status.textContent = message;
+    }
+
+    function updateHud() {
+      playerHealthBar.style.width = `${playerHealth}%`;
+      enemyHealthBar.style.width = `${enemyHealth}%`;
+      shieldBar.style.width = `${shieldEnergy}%`;
+      playerHealthLabel.textContent = `${Math.ceil(playerHealth)}%`;
+      enemyHealthLabel.textContent = `${Math.ceil(enemyHealth)}%`;
+      shieldLabel.textContent = shieldHeld && shieldEnergy > 0
+        ? "Active"
+        : shieldEnergy >= 99 ? "Ready" : `${Math.ceil(shieldEnergy)}%`;
+      shieldButton.classList.toggle("active", shieldHeld && shieldEnergy > 0);
+      shieldButton.setAttribute("aria-pressed", String(shieldHeld));
+    }
+
+    function startGame() {
+      playerX = WIDTH / 2;
+      enemyX = WIDTH / 2;
+      playerHealth = 100;
+      enemyHealth = 100;
+      shieldEnergy = 100;
+      shieldHeld = false;
+      gameOver = false;
+      elapsed = 0;
+      enemyShotTimer = 1.1;
+      playerShotTimer = 0;
+      playerVelocity = 0;
+      hitFlash = 0;
+      projectiles.length = 0;
+      particles.length = 0;
+      setStatus("Line up a shot and sink the enemy ship.");
+      updateHud();
+    }
+
+    function pointerPosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * WIDTH / rect.width,
+        y: (event.clientY - rect.top) * HEIGHT / rect.height
+      };
+    }
+
+    function fireCannon() {
+      if (gameOver || playerShotTimer > 0) return;
+      const muzzleX = playerX;
+      const muzzleY = playerY - 27;
+      let dx = aim.x - muzzleX;
+      let dy = aim.y - muzzleY;
+      const distance = Math.hypot(dx, dy) || 1;
+      dx /= distance;
+      dy /= distance;
+      projectiles.push({
+        x: muzzleX + dx * 25,
+        y: muzzleY + dy * 25,
+        vx: dx * 570,
+        vy: dy * 570,
+        radius: 7,
+        owner: "player",
+        trail: []
+      });
+      playerShotTimer = 0.38;
+      burst(muzzleX + dx * 31, muzzleY + dy * 31, "#ffd27a", 5);
+    }
+
+    function fireEnemyCannon() {
+      const flightTime = Math.max(0.45, (playerY - enemyY) / 260);
+      const targetX = playerX + playerVelocity * flightTime * 0.38;
+      let dx = targetX - enemyX;
+      let dy = playerY - 29 - enemyY;
+      const distance = Math.hypot(dx, dy) || 1;
+      dx /= distance;
+      dy /= distance;
+      projectiles.push({
+        x: enemyX + dx * 27,
+        y: enemyY + dy * 27,
+        vx: dx * 265,
+        vy: dy * 265,
+        radius: 8,
+        owner: "enemy",
+        trail: []
+      });
+      burst(enemyX + dx * 30, enemyY + dy * 30, "#ff9d67", 5);
+    }
+
+    function burst(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 25 + Math.random() * 95;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.25 + Math.random() * 0.35,
+          maxLife: 0.6,
+          size: 2 + Math.random() * 3,
+          color
+        });
+      }
+    }
+
+    function damageShip(owner, x, y) {
+      burst(x, y, owner === "player" ? "#ffcf78" : "#ff765f", 18);
+      if (owner === "player") {
+        enemyHealth = Math.max(0, enemyHealth - 20);
+        if (enemyHealth === 0) {
+          gameOver = true;
+          setStatus("Victory! The enemy ship is sunk.");
+        }
+      } else {
+        playerHealth = Math.max(0, playerHealth - 25);
+        hitFlash = 0.22;
+        if (playerHealth === 0) {
+          gameOver = true;
+          setStatus("Your ship has been sunk. Try another battle.");
+        }
+      }
+      updateHud();
+    }
+
+    function update(delta) {
+      const dt = Math.min(delta, 0.04);
+      if (gameOver) {
+        updateParticles(dt);
+        return;
+      }
+
+      elapsed += dt;
+      playerShotTimer = Math.max(0, playerShotTimer - dt);
+      hitFlash = Math.max(0, hitFlash - dt);
+
+      let movement = 0;
+      if (keys.has("a") || keys.has("arrowleft")) movement -= 1;
+      if (keys.has("d") || keys.has("arrowright")) movement += 1;
+      playerVelocity = movement * 310;
+      playerX = Math.max(62, Math.min(WIDTH - 62, playerX + playerVelocity * dt));
+      enemyX = WIDTH / 2 + Math.sin(elapsed * 0.54) * WIDTH * 0.19;
+
+      if (shieldHeld) {
+        shieldEnergy = Math.max(0, shieldEnergy - 44 * dt);
+      } else {
+        shieldEnergy = Math.min(100, shieldEnergy + 24 * dt);
+      }
+      updateHud();
+
+      enemyShotTimer -= dt;
+      if (enemyShotTimer <= 0) {
+        fireEnemyCannon();
+        enemyShotTimer = 1.45 + Math.random() * 0.65;
+      }
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const shot = projectiles[i];
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        shot.trail.push({ x: shot.x, y: shot.y });
+        if (shot.trail.length > 5) shot.trail.shift();
+
+        if (shot.owner === "player") {
+          const dx = (shot.x - enemyX) / 38;
+          const dy = (shot.y - enemyY) / 32;
+          if (dx * dx + dy * dy < 1) {
+            projectiles.splice(i, 1);
+            damageShip("player", shot.x, shot.y);
+            continue;
+          }
+        } else {
+          const distance = Math.hypot(shot.x - playerX, shot.y - (playerY - 8));
+          if (shieldHeld && shieldEnergy > 0 && distance < 67) {
+            projectiles.splice(i, 1);
+            burst(shot.x, shot.y, "#80f5e8", 10);
+            continue;
+          }
+          const dx = (shot.x - playerX) / 38;
+          const dy = (shot.y - playerY) / 34;
+          if (dx * dx + dy * dy < 1) {
+            projectiles.splice(i, 1);
+            damageShip("enemy", shot.x, shot.y);
+            continue;
+          }
+        }
+
+        if (shot.x < -30 || shot.x > WIDTH + 30 || shot.y < -30 || shot.y > HEIGHT + 30) {
+          projectiles.splice(i, 1);
+        }
+      }
+
+      updateParticles(dt);
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vx *= 0.97;
+        particle.vy *= 0.97;
+        particle.life -= dt;
+        if (particle.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawWater() {
+      const water = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      water.addColorStop(0, "#36747a");
+      water.addColorStop(0.24, "#245d68");
+      water.addColorStop(1, "#123a49");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const glow = ctx.createRadialGradient(WIDTH / 2, 115, 10, WIDTH / 2, 115, 560);
+      glow.addColorStop(0, "#c8d6a52b");
+      glow.addColorStop(1, "#c8d6a500");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      for (let row = 0; row < 15; row++) {
+        const y = 28 + row * 37;
+        ctx.beginPath();
+        for (let x = 0; x <= WIDTH; x += 16) {
+          const waveY = y + Math.sin(x * 0.018 + elapsed * (0.7 + row * 0.02) + row) * (2 + row * 0.12);
+          if (x === 0) ctx.moveTo(x, waveY);
+          else ctx.lineTo(x, waveY);
+        }
+        ctx.strokeStyle = `rgba(211, 235, 213, ${0.035 + row * 0.003})`;
+        ctx.lineWidth = row < 4 ? 1.3 : 1;
+        ctx.stroke();
+      }
+    }
+
+    function drawShip(x, y, enemy = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (enemy) ctx.rotate(Math.PI);
+
+      ctx.fillStyle = "#071d25aa";
+      ctx.beginPath();
+      ctx.ellipse(4, 17, 47, 21, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = enemy ? "#77463a" : "#765739";
+      ctx.strokeStyle = enemy ? "#e4a77b" : "#e4c58a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-39, 18);
+      ctx.lineTo(-32, -15);
+      ctx.lineTo(-16, -35);
+      ctx.lineTo(0, -43);
+      ctx.lineTo(16, -35);
+      ctx.lineTo(32, -15);
+      ctx.lineTo(39, 18);
+      ctx.lineTo(24, 31);
+      ctx.lineTo(-24, 31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = enemy ? "#a66b52" : "#b18a57";
+      ctx.fillRect(-24, -10, 48, 29);
+      ctx.strokeStyle = "#ecd29b88";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-20, -4);
+      ctx.lineTo(20, -4);
+      ctx.moveTo(-22, 8);
+      ctx.lineTo(22, 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "#26383a";
+      ctx.fillRect(-7, -13, 14, 23);
+      ctx.fillStyle = "#e9c987";
+      ctx.beginPath();
+      ctx.arc(-27, -2, 3, 0, Math.PI * 2);
+      ctx.arc(27, -2, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#eee1bd";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      if (enemy) {
+        ctx.moveTo(0, -5);
+        ctx.lineTo(0, 24);
+      } else {
+        const dx = aim.x - x;
+        const dy = aim.y - (y - 24);
+        const angle = Math.atan2(dy, dx);
+        ctx.moveTo(0, -7);
+        ctx.lineTo(Math.cos(angle) * 31, -7 + Math.sin(angle) * 31);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawProjectiles() {
+      for (const shot of projectiles) {
+        shot.trail.forEach((point, index) => {
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, shot.radius * (index + 1) / shot.trail.length * 0.6, 0, Math.PI * 2);
+          ctx.fillStyle = shot.owner === "player" ? "#ffd27a55" : "#ff977455";
+          ctx.fill();
+        });
+        ctx.beginPath();
+        ctx.arc(shot.x, shot.y, shot.radius, 0, Math.PI * 2);
+        ctx.fillStyle = shot.owner === "player" ? "#ffe0a0" : "#ffad7d";
+        ctx.shadowColor = shot.owner === "player" ? "#ffd27a" : "#ff7358";
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function drawParticles() {
+      for (const particle of particles) {
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawShield() {
+      if (!shieldHeld || shieldEnergy <= 0) return;
+      const radius = 65;
+      const gradient = ctx.createRadialGradient(playerX, playerY - 8, 24, playerX, playerY - 8, radius);
+      gradient.addColorStop(0, "#66eee900");
+      gradient.addColorStop(0.7, "#66eee91c");
+      gradient.addColorStop(1, "#a0fff0aa");
+      ctx.fillStyle = gradient;
+      ctx.strokeStyle = "#9effefcc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(playerX, playerY - 8, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawAim() {
+      if (!aim.visible || gameOver) return;
+      ctx.save();
+      ctx.strokeStyle = "#f4ecc78c";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 7]);
+      ctx.beginPath();
+      ctx.moveTo(playerX, playerY - 28);
+      ctx.lineTo(aim.x, aim.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#fff1bd";
+      ctx.beginPath();
+      ctx.arc(aim.x, aim.y, 9, 0, Math.PI * 2);
+      ctx.moveTo(aim.x - 14, aim.y);
+      ctx.lineTo(aim.x - 5, aim.y);
+      ctx.moveTo(aim.x + 5, aim.y);
+      ctx.lineTo(aim.x + 14, aim.y);
+      ctx.moveTo(aim.x, aim.y - 14);
+      ctx.lineTo(aim.x, aim.y - 5);
+      ctx.moveTo(aim.x, aim.y + 5);
+      ctx.lineTo(aim.x, aim.y + 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      drawWater();
+
+      ctx.fillStyle = "#e9d69a88";
+      ctx.beginPath();
+      ctx.arc(WIDTH / 2, 44, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e9d69a24";
+      ctx.beginPath();
+      ctx.ellipse(WIDTH / 2, 125, 150, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawShip(enemyX, enemyY, true);
+      drawProjectiles();
+      drawShield();
+      drawShip(playerX, playerY);
+      drawParticles();
+      drawAim();
+
+      if (hitFlash > 0) {
+        ctx.fillStyle = `rgba(255, 88, 65, ${hitFlash * 0.3})`;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+      if (gameOver) {
+        ctx.fillStyle = "#07191dcc";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.fillStyle = "#f2e3be";
+        ctx.textAlign = "center";
+        ctx.font = "600 38px Georgia, serif";
+        ctx.fillText(playerHealth > 0 ? "Victory!" : "Ship lost", WIDTH / 2, HEIGHT / 2 - 4);
+        ctx.fillStyle = "#d1ddd2";
+        ctx.font = "16px system-ui, sans-serif";
+        ctx.fillText("Press R or Restart to sail again", WIDTH / 2, HEIGHT / 2 + 30);
+      }
+    }
+
+    function frame(timestamp) {
+      const delta = lastTime ? (timestamp - lastTime) / 1000 : 0;
+      lastTime = timestamp;
+      update(delta);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    function setShield(held) {
+      shieldHeld = held;
+      updateHud();
+    }
+
+    canvas.addEventListener("pointermove", event => {
+      const point = pointerPosition(event);
+      aim.x = point.x;
+      aim.y = point.y;
+      aim.visible = true;
+    });
+    canvas.addEventListener("pointerleave", () => { aim.visible = false; });
+    canvas.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      const point = pointerPosition(event);
+      aim.x = point.x;
+      aim.y = point.y;
+      aim.visible = true;
+      fireCannon();
+      canvas.focus({ preventScroll: true });
+    });
+
+    window.addEventListener("keydown", event => {
+      const key = event.key.toLowerCase();
+      if (["arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+      if (key === " " || key === "shift") setShield(true);
+      if (key === "r" && !event.repeat) startGame();
+      keys.add(key);
+    });
+    window.addEventListener("keyup", event => {
+      const key = event.key.toLowerCase();
+      keys.delete(key);
+      if (key === " " || key === "shift") setShield(false);
+    });
+    window.addEventListener("blur", () => {
+      keys.clear();
+      setShield(false);
+    });
+
+    shieldButton.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      shieldButton.setPointerCapture(event.pointerId);
+      setShield(true);
+    });
+    for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      shieldButton.addEventListener(eventName, () => setShield(false));
+    }
+    fireButton.addEventListener("click", fireCannon);
+    restartButton.addEventListener("click", startGame);
+
+    function resizeCanvas() {
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = WIDTH * pixelRatio;
+      canvas.height = HEIGHT * pixelRatio;
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    startGame();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
